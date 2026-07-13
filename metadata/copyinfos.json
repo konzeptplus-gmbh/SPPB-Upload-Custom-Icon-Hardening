@@ -1,0 +1,53 @@
+{
+  "name": "SP Page Builder uploadCustomIcon hardening universal installer",
+  "element": "files_sppb_uploadcustomicon_hardening",
+  "version": "1.2.0",
+  "creator": "Agon Partners Innovation AG",
+  "creationDate": "2026-07-03",
+  "joomlaCompatibility": {
+    "supportedMajorVersions": [
+      "4.x",
+      "5.x",
+      "6.x"
+    ],
+    "minimumJoomla": "4.0.0",
+    "maximumJoomlaExclusive": "7.0.0",
+    "design": "file extension wrapper; payload copied by script.php; uninstall restores backups safely if current files still match hardening payload"
+  },
+  "purpose": "Copies hardened SP Page Builder 6.6.2 custom icon upload files into an installed Joomla site and supports safe restore-on-uninstall.",
+  "files": [
+    {
+      "label": "Frontend Asset controller with hardened uploadCustomIcon()",
+      "source": "payload/components/com_sppagebuilder/controllers/asset.php",
+      "target": "components/com_sppagebuilder/controllers/asset.php",
+      "sha256": "2412dfdc81efb26f15d10f3b78f4c0bcb3a201eb5737088028f342bbe95a0e47",
+      "bytes": 18108
+    },
+    {
+      "label": "Shared icon upload security helper",
+      "source": "payload/components/com_sppagebuilder/helpers/icon-upload-security.php",
+      "target": "components/com_sppagebuilder/helpers/icon-upload-security.php",
+      "sha256": "bb26d7eb0dd3d98eacbc203375ef3bf3fba34d3f611b3642c3dbf1df4c36f404",
+      "bytes": 21416
+    },
+    {
+      "label": "Administrator editor icon upload trait with hardened upload path",
+      "source": "payload/administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php",
+      "target": "administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php",
+      "sha256": "82f58381b2df1193eb83e44a156397e00f72994b4023446d6fe1aee370fdc9f3",
+      "bytes": 17127
+    }
+  ],
+  "restoreBehavior": {
+    "backupRoot": "administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening",
+    "preRestoreSafetyBackupRoot": "administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller",
+    "selection": "newest suitable pre-hardening backup manifest; redundant backups where previous_sha256 equals source_sha256 are ignored",
+    "safety": "restores a target only when the current file still matches the hardening payload hash recorded in the selected backup manifest; otherwise it skips the file to avoid overwriting vendor updates or manual edits"
+  },
+  "notes": [
+    "Install on a staging copy first.",
+    "Version 1.2.0 adds restore-on-uninstall behavior.",
+    "The standalone restore package can be used on sites already running version 1.1.0.",
+    "Vendor updates of SP Page Builder may overwrite these files; re-check the hardening after every update."
+  ]
+}
