@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="file" version="4.0" method="upgrade">
-    <name>files_sppb_uploadcustomicon_hardening</name>
-    <element>files_sppb_uploadcustomicon_hardening</element>
+    <name>sppb_uploadcustomicon_hardening</name>
+    <element>sppb_uploadcustomicon_hardening</element>
     <author>Agon Partners Innovation AG</author>
     <creationDate>2026-07-03</creationDate>
     <copyright>Copyright (C) 2026 Agon Partners Innovation AG. Distributed under GPL-2.0-or-later.</copyright>
     <license>GNU General Public License version 2 or later</license>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <description>Joomla 4.x, 5.x, and 6.x installer wrapper for the SP Page Builder 6.6.2 uploadCustomIcon hardening patch. Version 1.2.0 adds safe restore-on-uninstall support.</description>
     <scriptfile>script.php</scriptfile>
     <fileset>
-        <files folder="metadata" target="administrator/manifests/files/files_sppb_uploadcustomicon_hardening">
+        <files folder="metadata" target="administrator/manifests/files/sppb_uploadcustomicon_hardening">
             <filename>README.md</filename>
             <filename>copyinfos.json</filename>
             <filename>LICENSE.txt</filename>

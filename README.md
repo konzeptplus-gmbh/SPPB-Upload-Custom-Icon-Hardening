@@ -1,127 +1,196 @@
-# SP Page Builder `uploadCustomIcon` Hardening Package
+# SP Page Builder uploadCustomIcon Hardening
 
-**Creator:** Agon Partners Innovation AG  
-**Target extension:** SP Page Builder Pro 6.6.2  
-**Package type:** Joomla file-extension installer wrapper  
-**Supported Joomla versions:** Joomla 4.x, Joomla 5.x, Joomla 6.x  
+Temporary security hardening package for the SP Page Builder 6.x `uploadCustomIcon` workflow.
+
+**Creator:** Agon Partners Innovation AG / Konzeptplus GmbH  
+**Target:** SP Page Builder 6.x  
+**Joomla support:** Joomla 3.9+, Joomla 4.x, Joomla 5.x, Joomla 6.x  
+**Package type:** Joomla installer package with restore/deinstaller support  
 **License:** GPL-2.0-or-later  
-**Status:** Security hardening overlay / temporary defensive patch
+**Status:** Emergency hardening overlay / defensive patch
 
-## Overview
+---
 
-This repository contains a Joomla-installable hardening overlay for the SP Page Builder custom icon upload workflow, specifically the `asset.uploadCustomIcon` path.
+## Important notice
 
-The purpose of the package is to reduce the risk of arbitrary file upload, ZIP traversal, unsafe file extraction, and web-executable payload placement in the custom icon ZIP upload process.
+This package is **not an official JoomShaper release** and does **not replace vendor updates**.
 
-This package is **not** a full replacement for vendor updates. Keep Joomla, SP Page Builder, Helix/Spectrum templates, and all third-party extensions updated. If a site was already compromised, this package does **not** clean existing backdoors, rogue users, modified templates, or stolen credentials.
+It was created because we observed that the latest SP Page Builder version available to us did not fully harden the underlying custom icon upload and archive-handling logic. The package adds additional defensive checks around upload validation, ZIP validation, extraction, file copying, and stale custom-icon asset handling.
 
-## Distributed packages
+Use this package only if you understand that it modifies SP Page Builder files. Test on staging before production.
 
-Place release ZIPs in a `dist/` directory or attach them to the GitLab release.
+This package does **not** clean a compromised Joomla installation completely. If a site was already hacked, perform a full incident-response review: users, files, templates, modules, database content, access logs, credentials, hosting account, and backups.
 
-| File | Purpose | SHA-256 |
-|---|---|---|
-| `files_sppb_uploadcustomicon_hardening_1.2.0_j4_j5_j6_with_deinstaller.zip` | Main Joomla installer. Installs the hardening files and includes safe restore-on-uninstall support. | `f8cd3cb7f4602071a5ffe12d98610d42bba54b5abdf8fffedbf15c2ce5c479f3` |
-| `files_sppb_uploadcustomicon_hardening_restore_1.0.0_j4_j5_j6.zip` | Standalone restore/deinstaller package. Use this when the older `1.1.0` package was already installed or when a separate restore package is preferred. | `99be9e6d52fd9cf2054464e62c9f4efaecf3399000c0d372b49bd4dfcf40a5be` |
+---
 
-Verify release files after download:
+## Repository packages
+
+The current release contains two Joomla-installable ZIP packages.
+
+| Package                                                             | Repository URL                                                                                                             | Purpose                                                                       |
+|---------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| `sppb-uploadcustomicon-hardening-<version>_j3_j4_j5_j6_cleanup.zip` | [SPPB-Upload-Custom-Icon-Hardening](https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening)                 | Main hardening installer with database cleanup and diagnostic search routine. |
+| `sppb-uploadcustomicon-hardening-restore-<versio>_j3_j4_j5_j6.zip`  | [SPPB-Upload-Custom-Icon-Hardening-Restore](https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening-Restore) | Standalone restore/deinstaller package for rollback.                          |
+
+Verify the downloads from the releases before installation:
+
+[SPPB-Upload-Custom-Icon-Hardening Release](https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening/releases)
+
+[SPPB-Upload-Custom-Icon-Hardening-Restore Release](https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening-Restore/releases)
 
 ```bash
-sha256sum files_sppb_uploadcustomicon_hardening_1.2.0_j4_j5_j6_with_deinstaller.zip
-sha256sum files_sppb_uploadcustomicon_hardening_restore_1.0.0_j4_j5_j6.zip
+# Show case example.
+#
+# use the -c flag if you have downloaded the ZIP file from the release page with the checksum file.
+sha256sum sppb-uploadcustomicon-hardening-1.3.0_j3_j4_j5_j6_cleanup.zip
+sha256sum sppb-uploadcustomicon-hardening-restore-1.1.0_j3_j4_j5_j6.zip
 ```
 
-Expected output:
+> The exact hashes are available in the release notes.
+
+---
+
+## What the hardening package does
+
+The package hardens the SP Page Builder custom icon ZIP upload workflow.
+
+It adds protection for:
+
+- ZIP-only upload validation.
+- ZIP magic-header validation.
+- ZIP central-directory validation before extraction.
+- Path traversal protection, for example rejecting `../file` entries.
+- Rejection of absolute paths and Windows drive paths inside archives.
+- Rejection of NUL/control characters in ZIP entry names.
+- Rejection of executable/server-side file types such as `.php`, `.phtml`, `.phar`, `.cgi`, `.pl`, `.asp`, `.aspx`, `.jsp`, `.cfm`, `.sh`, `.cmd`, `.bat`, and `.exe`.
+- Rejection of sensitive server config files such as `.htaccess`, `.user.ini`, `php.ini`, and `web.config`.
+- Rejection of symlink entries inside ZIP files.
+- Rejection of encrypted ZIP entries.
+- File-count, per-file-size, and total-uncompressed-size limits.
+- Unique temporary ZIP filenames instead of predictable temporary names.
+- Safer upload handling without enabling unsafe file uploads.
+- Sanitized custom icon font-family names.
+- Sanitized CSS icon prefixes.
+- Allow-listed file copying only.
+- Copying only expected font and CSS files into the public iconfont media folder.
+- Best-effort `.htaccess` protection inside the iconfont media folder to deny PHP execution on Apache/LiteSpeed.
+
+---
+
+## Version 1.3.0 additions
+
+Version `1.3.0` also adds cleanup and diagnostic logic for stale custom icon references.
+
+### 1. Prevent loading missing icon CSS files
+
+The package patches:
 
 ```text
-f8cd3cb7f4602071a5ffe12d98610d42bba54b5abdf8fffedbf15c2ce5c479f3  files_sppb_uploadcustomicon_hardening_1.2.0_j4_j5_j6_with_deinstaller.zip
-99be9e6d52fd9cf2054464e62c9f4efaecf3399000c0d372b49bd4dfcf40a5be  files_sppb_uploadcustomicon_hardening_restore_1.0.0_j4_j5_j6.zip
+/components/com_sppagebuilder/helpers/helper.php
 ```
 
-## Installation
+SP Page Builder should no longer output a custom icon CSS asset if the configured CSS file does not exist on disk or if the path is unsafe.
 
-Install from the Joomla administrator panel:
+This prevents frontend 404 requests like:
 
 ```text
-System → Install → Extensions → Upload Package File
+/media/com_sppagebuilder/assets/iconfont/example/style.css?hash
 ```
 
-Upload:
+when the file was already deleted from FTP but the database still references it.
+
+### 2. Database cleanup
+
+During install/update, the package checks:
 
 ```text
-files_sppb_uploadcustomicon_hardening_1.2.0_j4_j5_j6_with_deinstaller.zip
+#__sppagebuilder_assets
 ```
 
-After installation:
+It looks for custom icon/iconfont entries pointing into:
 
-1. Clear Joomla cache.
-2. Clear PHP OPcache if enabled.
-3. Test SP Page Builder custom icon upload on a staging site first.
-4. Keep existing WAF/Admin Tools rules in place until the site has been verified clean.
+```text
+media/com_sppagebuilder/assets/iconfont/
+```
 
-## Files changed by the hardening package
+If the referenced CSS file is missing or the path is unsafe, the package does **not delete** the row. It conservatively disables it:
 
-The installer writes the following files into the Joomla installation:
+```sql
+published = 0
+```
+
+This keeps the cleanup reversible and avoids destructive database changes.
+
+### 3. Database and file search report
+
+The installer searches common Joomla/SP Page Builder locations for stale iconfont references.
+
+Typical database tables checked include:
+
+```text
+#__sppagebuilder_assets
+#__sppagebuilder
+#__sppagebuilder_sections
+#__sppagebuilder_addons
+#__spmedia
+#__modules
+#__template_styles
+#__extensions
+#__content
+#__menu
+```
+
+Typical filesystem locations checked include:
+
+```text
+/cache
+/administrator/cache
+/media
+/templates
+/modules
+/plugins
+/components
+/administrator/components
+/images
+```
+
+The search routine is diagnostic only. It does not delete files or modify content outside the explicit `#__sppagebuilder_assets` cleanup described above.
+
+Reports are written to:
+
+```text
+/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/reports/
+```
+
+Generated report files:
+
+```text
+sppb-iconfont-cleanup-report.json
+sppb-iconfont-cleanup-report.txt
+```
+
+---
+
+## Files modified by the main package
+
+The package installs or updates these files:
 
 ```text
 /components/com_sppagebuilder/controllers/asset.php
 /components/com_sppagebuilder/helpers/icon-upload-security.php
+/components/com_sppagebuilder/helpers/helper.php
 /administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php
 ```
 
-The helper file is new:
+New helper file:
 
 ```text
 /components/com_sppagebuilder/helpers/icon-upload-security.php
 ```
 
-The two existing SP Page Builder files are backed up before replacement.
+Existing SP Page Builder files are backed up before replacement.
 
-## Security hardening included
-
-The hardening package adds defensive checks to the custom icon upload flow:
-
-- Requires ZIP packages to pass magic-header validation.
-- Validates the ZIP central directory before extraction.
-- Rejects path traversal entries such as `../file`.
-- Rejects absolute paths and Windows drive paths.
-- Rejects NUL/control characters in ZIP entry names.
-- Rejects server-executable files such as `.php`, `.phtml`, `.phar`, `.cgi`, `.pl`, `.asp`, `.aspx`, `.jsp`, `.cfm`, `.sh`, `.cmd`, `.bat`, and `.exe`.
-- Rejects sensitive web-server configuration files such as `.htaccess`, `.user.ini`, `php.ini`, and `web.config`.
-- Rejects ZIP entries marked as symlinks.
-- Rejects encrypted ZIP entries.
-- Enforces limits for file count, per-file uncompressed size, and total uncompressed size.
-- Uses unique temporary ZIP filenames instead of predictable temporary names.
-- Avoids Joomla upload calls with unsafe file handling enabled.
-- Sanitizes custom icon font-family names.
-- Sanitizes CSS icon prefixes.
-- Copies only allow-listed icon-font assets into the public media directory.
-- Copies only expected font and CSS files into `/media/com_sppagebuilder/assets/iconfont/`.
-- Adds a best-effort `.htaccess` file under the icon-font media folder to deny PHP execution on Apache/LiteSpeed.
-
-## Joomla manifest information
-
-The main package manifest is located at the ZIP root:
-
-```text
-files_sppb_uploadcustomicon_hardening.xml
-```
-
-Main package metadata:
-
-```xml
-<extension type="file" version="4.0" method="upgrade">
-    <name>files_sppb_uploadcustomicon_hardening</name>
-    <element>files_sppb_uploadcustomicon_hardening</element>
-    <author>Agon Partners Innovation AG</author>
-    <creationDate>2026-07-03</creationDate>
-    <copyright>Copyright (C) 2026 Agon Partners Innovation AG. Distributed under GPL-2.0-or-later.</copyright>
-    <license>GNU General Public License version 2 or later</license>
-    <version>1.2.0</version>
-    <description>Joomla 4.x, 5.x, and 6.x installer wrapper for the SP Page Builder 6.6.2 uploadCustomIcon hardening patch. Version 1.2.0 adds safe restore-on-uninstall support.</description>
-    <scriptfile>script.php</scriptfile>
-</extension>
-```
+---
 
 ## Backup locations
 
@@ -131,60 +200,53 @@ The main installer stores original-file backups here:
 /administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/
 ```
 
-The deinstaller creates a safety backup of the currently installed hardening state here:
+The restore/deinstaller process creates a safety backup of the current state here:
 
 ```text
 /administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller/
 ```
 
-Backups are intentionally left in place after restore/uninstall.
+Backups are intentionally left on disk after restore/uninstall.
 
-## Uninstall / restore
+---
 
-### Option 1: Built-in deinstaller from version 1.2.0
+## Installation
 
-If version `1.2.0` is installed, use Joomla's extension management UI:
-
-```text
-System → Manage → Extensions
-```
-
-Search for:
+Install from the Joomla administrator area:
 
 ```text
-files_sppb_uploadcustomicon_hardening
+System → Install → Extensions → Upload Package File
 ```
 
-Then uninstall it.
-
-The uninstall routine restores only files that still match the known hardening payload hash. If a file was modified later by a vendor update or a manual edit, the deinstaller skips that file instead of overwriting newer changes.
-
-### Option 2: Standalone restore package
-
-Use the standalone restore package when:
-
-- The older `1.1.0` package is already installed.
-- The main package was removed but the hardening files remain.
-- A separate restore step is preferred.
-
-Install this ZIP via Joomla's extension installer:
+Upload:
 
 ```text
-files_sppb_uploadcustomicon_hardening_restore_1.0.0_j4_j5_j6.zip
+files_sppb_uploadcustomicon_hardening_1.3.0_j3_j4_j5_j6_cleanup.zip
 ```
 
-## Post-install smoke tests
+After installation:
 
-### Normal upload test
+1. Clear Joomla cache.
+2. Clear SP Page Builder cache, if available.
+3. Clear template/Helix cache.
+4. Clear server cache, LiteSpeed/Nginx cache, proxy cache, WAF cache, or CDN cache.
+5. Clear PHP OPcache if enabled.
+6. Test on staging before production rollout.
+
+---
+
+## Post-install checks
+
+### Normal custom icon upload
 
 1. Log in as a Joomla Super User.
 2. Open SP Page Builder.
-3. Upload a normal IcoMoon, Fontello, or IcoFont custom icon ZIP.
-4. Confirm the icon set appears and can be selected.
+3. Upload a normal IcoMoon, Fontello, or compatible custom icon ZIP.
+4. Confirm that the icon set appears and can be selected.
 
-### Malicious ZIP rejection tests
+### Unsafe ZIP rejection
 
-Confirm upload is rejected for ZIP files containing any of the following:
+Confirm upload is rejected for ZIP files containing entries such as:
 
 ```text
 shell.php
@@ -206,9 +268,23 @@ File not supported.
 
 or an equivalent SP Page Builder upload error.
 
-### Media folder check
+### Missing icon CSS references
 
-Confirm the icon font media folder does not contain executable files:
+Check whether the frontend still outputs missing iconfont CSS files:
+
+```text
+/media/com_sppagebuilder/assets/iconfont/*/style.css
+```
+
+If old references were found, check the cleanup report:
+
+```text
+/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/reports/sppb-iconfont-cleanup-report.txt
+```
+
+### Public media folder check
+
+Check that no executable PHP-like files exist in the iconfont media folder:
 
 ```bash
 find media/com_sppagebuilder/assets/iconfont -type f \
@@ -221,108 +297,147 @@ Expected result:
 No output
 ```
 
-### Unauthenticated endpoint check
+---
 
-Confirm unauthenticated access to the upload task is rejected:
+## Restore / deinstall
+
+There are two restore options.
+
+### Option 1: Built-in deinstaller
+
+If the main package is installed, uninstall it via Joomla:
 
 ```text
-index.php?option=com_sppagebuilder&task=asset.uploadCustomIcon
+System → Manage → Extensions
 ```
 
-A public, unauthenticated request must not be able to upload files.
+Search for:
 
-## Operational notes
+```text
+files_sppb_uploadcustomicon_hardening
+```
 
-This package hardens the custom icon upload implementation. It does not perform incident response.
+Then uninstall the package.
 
-For sites previously exposed to exploitation, also perform the following checks:
+The deinstaller restores only files that still match the known hardening payload hashes. If a file was changed later by a vendor update or manual edit, it is skipped instead of being overwritten.
 
-- Search for rogue Super User accounts.
-- Check for unknown accounts using unusual local domains such as `@secure.local`.
-- Search for unexpected PHP files in `images/`, `media/`, `tmp/`, `cache/`, `templates/`, `plugins/`, and `components/`.
-- Rotate Joomla Super User passwords.
-- Rotate database, FTP/SFTP/SSH, hosting panel, and API credentials.
-- Clear all Joomla sessions.
-- Reinstall or verify the integrity of Joomla core and all third-party extensions.
-- Keep Admin Tools or equivalent WAF/server protection rules enabled until the site is confirmed clean.
+### Option 2: Standalone restore package
 
-## Recommended Admin Tools compensating controls
+Use the standalone restore package if:
 
-For sites using Akeeba Admin Tools Professional, keep these controls enabled while the vendor extension and site integrity are being verified:
+- The main package is already removed but patched files remain.
+- An older package version was installed.
+- You prefer a separate rollback step.
 
-- Server protection via `.htaccess Maker`, NginX Conf Maker, or `web.config Maker`.
-- WAF deny rule for `option=com_sppagebuilder` and `task=asset.uploadCustomIcon` if front-end custom icon uploads are not required.
-- No PHP execution exceptions for `images`, `media`, `cache`, `tmp`, `templates`, `plugins`, or `components` directories unless absolutely required and scoped to exact files.
-- PHP File Change Scanner scheduled daily or weekly.
-- Administrator secret URL parameter and login alert emails.
-- Repeat-offender auto-ban after false positives have been checked.
+Install via Joomla extension installer:
+
+```text
+files_sppb_uploadcustomicon_hardening_restore_1.1.0_j3_j4_j5_j6.zip
+```
+
+The restore package uses the backup folder created by the main package and restores known files conservatively.
+
+---
 
 ## Compatibility
 
-Supported:
+Supported environments:
 
 ```text
+Joomla 3.9+
 Joomla 4.x
 Joomla 5.x
 Joomla 6.x
+SP Page Builder 6.x
 ```
 
-Rejected:
+Not supported:
 
 ```text
-Joomla 3.x
-Joomla 7.x and later until explicitly tested
+Joomla 2.5
+Joomla 3.0–3.8
+Joomla 7.x or later until explicitly tested
+SP Page Builder versions outside the 6.x line unless separately reviewed
 ```
 
-The package checks the runtime Joomla version in the installer script:
+---
+
+## Operational security notes
+
+This package is only one defensive layer. Continue using normal security controls:
+
+- Joomla core updates.
+- SP Page Builder updates.
+- Template/framework updates, especially Helix/Spectrum-related stacks.
+- Extension updates.
+- WAF/proxy rules.
+- Server-side upload and execution restrictions.
+- Admin Tools or equivalent server protection.
+- File integrity monitoring.
+- Backups.
+- Log review.
+
+For already-compromised sites, additionally check:
+
+- Rogue Super User accounts.
+- Suspicious email domains such as `@secure.local`.
+- Unknown PHP files in `images/`, `media/`, `tmp/`, `cache/`, `templates/`, `plugins/`, and `components/`.
+- Modified template files.
+- Suspicious modules with custom HTML/JavaScript.
+- Unknown scheduled tasks or cron jobs.
+- Stolen FTP/SFTP/SSH, hosting panel, database, and Joomla credentials.
+
+Rotate all relevant credentials after cleanup.
+
+---
+
+## Git ignore recommendation
+
+Do not commit generated ZIPs unless you intentionally want release artifacts in the repository. Prefer attaching ZIPs to GitHub/GitLab Releases.
+
+Suggested `.gitignore` entry for release artifacts:
+
+```gitignore
+/dist/*
+/release/
+!/dist/.gitkeep
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+```
+
+---
+
+## Legal / license note
+
+This repository/package is licensed as:
 
 ```text
-JVERSION >= 4.0.0 && JVERSION < 7.0.0 if a clown already makes a J7 for testing.. you never know
+GPL-2.0-or-later
 ```
 
-## Known limitations
+Do not publish this package under Apache-2.0.
 
-- This package is an overlay on top of SP Page Builder Pro 6.6.2 files.
-- A future SP Page Builder update may overwrite the patched files.
-- If the vendor ships an updated implementation, compare the vendor changes before reapplying this patch.
-- The restore process is intentionally conservative and may skip files changed after installation.
-- This package does not clean existing malware or compromised users.
+The package includes modified Joomla/SP Page Builder PHP code, which is GPL-based. Keep original upstream headers where applicable and mark Agon Partners Innovation AG / Konzeptplus GmbH modifications clearly.
 
-## Suggested GitLab repository layout
+For a public repository, consider publishing patches, build scripts, metadata, and documentation. If full modified SP Page Builder Pro files are included, ensure that publication is acceptable for your legal/commercial context.
 
-```text
-.
-├── README.md
-├── dist/
-│   ├── files_sppb_uploadcustomicon_hardening_1.2.0_j4_j5_j6_with_deinstaller.zip
-│   └── files_sppb_uploadcustomicon_hardening_restore_1.0.0_j4_j5_j6.zip
-└── docs/
-    └── testing.md
-```
-
-## Release checklist
-
-Before tagging a release:
-
-- [ ] Confirm package ZIPs are present in `dist/`.
-- [ ] Verify SHA-256 checksums.
-- [ ] Install on Joomla 4 staging site.
-- [ ] Install on Joomla 5 staging site.
-- [ ] Install on Joomla 6 staging site.
-- [ ] Test normal custom icon upload.
-- [ ] Test malicious ZIP rejection.
-- [ ] Test uninstall/restore behaviour.
-- [ ] Confirm no unexpected PHP files are copied into `/media/com_sppagebuilder/assets/iconfont/`.
-- [ ] Confirm backups are created under `/administrator/components/com_sppagebuilder/backups/`.
-
-## References
-
-- SP Page Builder custom icon upload incident note: `https://mysites.guru/blog/sp-page-builder-zero-day-uploadcustomicon-rce/`
-- Joomla extension manifest documentation: `https://manual.joomla.org/docs/4.4/building-extensions/install-update/installation/manifest/`
-- Joomla security documentation: `https://manual.joomla.org/docs/next/security/common-vulnerabilities/`
-- Joomla CSRF protection documentation: `https://manual.joomla.org/docs/next/security/csrf-protection/`
+---
 
 ## Changelog
+
+### 1.3.0
+
+- Added patch for `/components/com_sppagebuilder/helpers/helper.php`.
+- Prevented loading custom icon CSS assets when the CSS file is missing or the path is unsafe.
+- Added conservative cleanup for orphaned `#__sppagebuilder_assets` iconfont entries.
+- Added database search routine for stale iconfont references.
+- Added filesystem search routine for stale iconfont references.
+- Added JSON and TXT cleanup reports.
+- Added Joomla 3.9+ compatibility while keeping Joomla 4.x, 5.x, and 6.x support.
 
 ### 1.2.0
 
@@ -339,4 +454,11 @@ Before tagging a release:
 
 ### 1.0.0
 
-- Initial hardening payload for SP Page Builder Pro 6.6.2 `uploadCustomIcon` workflow.
+- Initial hardening payload for the SP Page Builder 6.x `uploadCustomIcon` workflow.
+
+---
+
+## References
+
+- Main hardening repository: <https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening>
+- Restore/deinstaller repository: <https://github.com/konzeptplus-gmbh/SPPB-Upload-Custom-Icon-Hardening-Restore>
