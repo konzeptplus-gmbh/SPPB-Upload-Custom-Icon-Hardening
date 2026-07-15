@@ -3,7 +3,7 @@
  * Joomla 3.x / 4.x / 5.x / 6.x installer script for SP Page Builder uploadCustomIcon hardening.
  *
  * Creator: Agon Partners Innovation AG
- * Package: files_sppb_uploadcustomicon_hardening
+ * Package: sppb_uploadcustomicon_hardening
  * Version: 1.3.1
  */
 defined('_JEXEC') or die;
@@ -260,7 +260,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function createBackups($sourceRoot)
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
             $stamp = gmdate('Ymd-His');
             $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
             $backupDir = $base . '/' . $stamp . '-' . $suffix;
@@ -272,7 +272,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             }
 
             $manifest = array(
-                'package' => 'files_sppb_uploadcustomicon_hardening',
+                'package' => 'sppb_uploadcustomicon_hardening',
                 'version' => '1.3.1',
                 'creator' => 'Agon Partners Innovation AG',
                 'joomla_version' => defined('JVERSION') ? JVERSION : null,
@@ -493,7 +493,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function findBestRestoreManifest()
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
 
             if (!is_dir($base))
             {
@@ -605,7 +605,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 'path' => implode(',', array_keys($sourcePaths)),
                 'source_paths' => array_keys($sourcePaths),
                 'manifest' => array(
-                    'package' => 'files_sppb_uploadcustomicon_hardening',
+                    'package' => 'sppb_uploadcustomicon_hardening',
                     'creator' => 'Agon Partners Innovation AG',
                     'files' => $selected,
                 ),
@@ -643,7 +643,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function findBestBackupManifest()
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
 
             if (!is_dir($base))
             {
@@ -718,7 +718,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function isValidBackupManifest(array $manifest)
         {
-            if (!isset($manifest['package']) || $manifest['package'] !== 'files_sppb_uploadcustomicon_hardening')
+            if (!isset($manifest['package']) || $manifest['package'] !== 'sppb_uploadcustomicon_hardening')
             {
                 return false;
             }
@@ -776,7 +776,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
             $path = JPATH_ROOT . '/' . str_replace('\\', '/', $entry['backup']);
             $real = realpath($path);
-            $base = realpath(JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening');
+            $base = realpath(JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening');
 
             if ($real === false || $base === false)
             {
@@ -796,7 +796,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function createRestoreOperationBackup(array $manifest)
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_restore';
             $stamp = gmdate('Ymd-His');
             $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
             $dir = $base . '/' . $stamp . '-' . $suffix;
@@ -808,7 +808,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             }
 
             $backupManifest = array(
-                'package' => 'files_sppb_uploadcustomicon_hardening',
+                'package' => 'sppb_uploadcustomicon_hardening',
                 'operation' => 'pre-restore safety backup',
                 'creator' => 'Agon Partners Innovation AG',
                 'created_utc' => gmdate('c'),
@@ -915,7 +915,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
         protected function runCleanupAndDiagnostics()
         {
             $report = array(
-                'package' => 'files_sppb_uploadcustomicon_hardening',
+                'package' => 'sppb_uploadcustomicon_hardening',
                 'version' => '1.3.1',
                 'creator' => 'Agon Partners Innovation AG',
                 'created_utc' => gmdate('c'),
@@ -1532,8 +1532,8 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 '/.git/',
                 '/node_modules/',
                 '/vendor/',
-                '/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/',
-                '/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller/',
+                '/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening/',
+                '/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_restore/',
             );
 
             foreach ($skipParts as $part)
@@ -1583,7 +1583,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function createDiagnosticReportDirectory()
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/reports';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening/reports';
             $stamp = gmdate('Ymd-His');
             $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
             $dir = $base . '/' . $stamp . '-' . $suffix;
@@ -1914,16 +1914,16 @@ HTACCESS;
 }
 
 // Legacy Joomla 3.x / 4.0 / 4.1 fallback class names. Joomla 4.2+ / 5 / 6 use the InstallerScriptInterface bridge below.
-if (!class_exists('files_sppb_uploadcustomicon_hardeningInstallerScript', false))
+if (!class_exists('sppb_uploadcustomicon_hardeningInstallerScript', false))
 {
-    class files_sppb_uploadcustomicon_hardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
+    class sppb_uploadcustomicon_hardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
     {
     }
 }
 
-if (!class_exists('FilesSppbUploadcustomiconHardeningInstallerScript', false))
+if (!class_exists('SppbUploadcustomiconHardeningInstallerScript', false))
 {
-    class FilesSppbUploadcustomiconHardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
+    class SppbUploadcustomiconHardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
     {
     }
 }
