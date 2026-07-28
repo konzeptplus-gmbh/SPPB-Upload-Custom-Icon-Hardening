@@ -1,7 +1,7 @@
 {
   "name": "SP Page Builder uploadCustomIcon hardening universal installer",
-  "element": "files_sppb_uploadcustomicon_hardening",
-  "version": "1.2.0",
+  "element": "sppb_uploadcustomicon_hardening",
+  "version": "1.3.0",
   "creator": "Agon Partners Innovation AG",
   "creationDate": "2026-07-03",
   "joomlaCompatibility": {
@@ -39,15 +39,15 @@
     }
   ],
   "restoreBehavior": {
-    "backupRoot": "administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening",
-    "preRestoreSafetyBackupRoot": "administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller",
+    "backupRoot": "administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening",
+    "preRestoreSafetyBackupRoot": "administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_deinstaller",
     "selection": "newest suitable pre-hardening backup manifest; redundant backups where previous_sha256 equals source_sha256 are ignored",
     "safety": "restores a target only when the current file still matches the hardening payload hash recorded in the selected backup manifest; otherwise it skips the file to avoid overwriting vendor updates or manual edits"
   },
   "notes": [
     "Install on a staging copy first.",
-    "Version 1.2.0 adds restore-on-uninstall behavior.",
-    "The standalone restore package can be used on sites already running version 1.1.0.",
+    "Version 1.3.0 adds restore-on-uninstall behavior.",
+    "The standalone restore package can be used on sites already running version 1.1.1.",
     "Vendor updates of SP Page Builder may overwrite these files; re-check the hardening after every update."
   ]
 }

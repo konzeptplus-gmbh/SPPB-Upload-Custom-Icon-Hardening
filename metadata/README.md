@@ -1,7 +1,7 @@
 # SP Page Builder uploadCustomIcon hardening installer
 
 Creator: Agon Partners Innovation AG  
-Version: 1.2.0  
+Version: 1.3.0  
 Supported Joomla versions: 4.x, 5.x, 6.x
 
 This package installs the SP Page Builder uploadCustomIcon hardening files and records backups of the previous SP Page Builder files before overwriting them.
@@ -14,13 +14,13 @@ Upload this ZIP in Joomla Administrator under System → Install → Extensions 
 
 Version 1.2.0 adds a safe deinstaller path. When this extension wrapper is removed from Joomla's extension manager, the script searches for the newest suitable backup manifest under:
 
-`/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening/`
+`/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening/`
 
 It restores only the known SP Page Builder files from that backup, and only when the current files still match the hardening payload recorded in the backup manifest. This prevents an old backup from overwriting a newer vendor SP Page Builder update.
 
 Before restoring, it creates a safety backup of the current files under:
 
-`/administrator/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller/`
+`/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_restore/`
 
 ## Files copied by the installer
 

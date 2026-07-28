@@ -1,12 +1,40 @@
 <?php
 /**
- * Joomla 4.x / 5.x / 6.x installer script for SP Page Builder uploadCustomIcon hardening.
+ * Joomla 3.x / 4.x / 5.x / 6.x installer script for SP Page Builder uploadCustomIcon hardening.
  *
  * Creator: Agon Partners Innovation AG
- * Package: files_sppb_uploadcustomicon_hardening
- * Version: 1.2.0
+ * Package: sppb_uploadcustomicon_hardening
+ * Version: 1.3.1
  */
 defined('_JEXEC') or die;
+
+if (!function_exists('hash_equals'))
+{
+    function hash_equals($known_string, $user_string)
+    {
+        if (!is_string($known_string) || !is_string($user_string))
+        {
+            return false;
+        }
+
+        $knownLen = strlen($known_string);
+        $userLen  = strlen($user_string);
+
+        if ($knownLen !== $userLen)
+        {
+            return false;
+        }
+
+        $result = 0;
+
+        for ($i = 0; $i < $knownLen; $i++)
+        {
+            $result |= ord($known_string[$i]) ^ ord($user_string[$i]);
+        }
+
+        return $result === 0;
+    }
+}
 
 if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 {
@@ -27,6 +55,12 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 'sha256' => 'bb26d7eb0dd3d98eacbc203375ef3bf3fba34d3f611b3642c3dbf1df4c36f404',
             ),
             array(
+                'label'  => 'Frontend helper asset loader',
+                'source' => 'payload/components/com_sppagebuilder/helpers/helper.php',
+                'target' => 'components/com_sppagebuilder/helpers/helper.php',
+                'sha256' => '6562a392eb49dd09f3667dfde2720f978af9a6b62084965c22d653f54be2cab1',
+            ),
+            array(
                 'label'  => 'Administrator IconsTrait',
                 'source' => 'payload/administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php',
                 'target' => 'administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php',
@@ -38,6 +72,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
         protected $allowedTargets = array(
             'components/com_sppagebuilder/controllers/asset.php' => true,
             'components/com_sppagebuilder/helpers/icon-upload-security.php' => true,
+            'components/com_sppagebuilder/helpers/helper.php' => true,
             'administrator/components/com_sppagebuilder/editor/traits/IconsTrait.php' => true,
         );
 
@@ -50,6 +85,9 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
         /** @var string|null */
         protected $restoreOperationBackupDir = null;
 
+        /** @var string|null */
+        protected $diagnosticReportDir = null;
+
         public function preflight($type, $adapter)
         {
             if ($type === 'uninstall')
@@ -57,9 +95,9 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 return true;
             }
 
-            if (!defined('JVERSION') || version_compare(JVERSION, '4.0.0', '<') || version_compare(JVERSION, '7.0.0', '>='))
+            if (!defined('JVERSION') || version_compare(JVERSION, '3.9.0', '<') || version_compare(JVERSION, '7.0.0', '>='))
             {
-                $this->message('This hardening installer supports Joomla 4.x, 5.x, and 6.x only.', 'error');
+                $this->message('This hardening installer supports Joomla 3.x, 4.x, 5.x, and 6.x only.', 'error');
                 return false;
             }
 
@@ -174,6 +212,8 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 }
             }
 
+            $this->runCleanupAndDiagnostics();
+
             $this->message('SP Page Builder uploadCustomIcon hardening package installed and checksum-verified on Joomla ' . JVERSION . '.', 'message');
 
             if ($this->backupDir !== null)
@@ -220,7 +260,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function createBackups($sourceRoot)
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
             $stamp = gmdate('Ymd-His');
             $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
             $backupDir = $base . '/' . $stamp . '-' . $suffix;
@@ -232,11 +272,11 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             }
 
             $manifest = array(
-                'package' => 'files_sppb_uploadcustomicon_hardening',
-                'version' => '1.2.0',
+                'package' => 'sppb_uploadcustomicon_hardening',
+                'version' => '1.3.1',
                 'creator' => 'Agon Partners Innovation AG',
                 'joomla_version' => defined('JVERSION') ? JVERSION : null,
-                'supported_joomla' => '4.x, 5.x, 6.x',
+                'supported_joomla' => '3.x, 4.x, 5.x, 6.x',
                 'created_utc' => gmdate('c'),
                 'files' => array(),
             );
@@ -308,7 +348,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function restoreLatestBackup($reason)
         {
-            $candidate = $this->findBestBackupManifest();
+            $candidate = $this->findBestRestoreManifest();
 
             if ($candidate === null)
             {
@@ -317,9 +357,23 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             }
 
             $manifest = $candidate['manifest'];
-            $manifestPath = $candidate['path'];
-            $this->restoreManifestPath = $manifestPath;
-            $this->message('Using restore manifest: /' . $this->toRelativePath($manifestPath), 'notice');
+            $this->restoreManifestPath = isset($candidate['path']) && is_string($candidate['path']) ? $candidate['path'] : null;
+
+            if (isset($candidate['source_paths']) && is_array($candidate['source_paths']))
+            {
+                $relativePaths = array();
+
+                foreach ($candidate['source_paths'] as $sourcePath)
+                {
+                    $relativePaths[] = '/' . $this->toRelativePath($sourcePath);
+                }
+
+                $this->message('Using restore manifest(s): ' . implode(', ', $relativePaths), 'notice');
+            }
+            elseif ($this->restoreManifestPath !== null)
+            {
+                $this->message('Using restore manifest: /' . $this->toRelativePath($this->restoreManifestPath), 'notice');
+            }
 
             if (!$this->createRestoreOperationBackup($manifest))
             {
@@ -437,9 +491,159 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             return true;
         }
 
+        protected function findBestRestoreManifest()
+        {
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
+
+            if (!is_dir($base))
+            {
+                return null;
+            }
+
+            $manifests = array();
+            $handle = @opendir($base);
+
+            if ($handle === false)
+            {
+                return null;
+            }
+
+            while (($name = readdir($handle)) !== false)
+            {
+                if ($name === '.' || $name === '..')
+                {
+                    continue;
+                }
+
+                $path = $base . '/' . $name . '/backup-manifest.json';
+
+                if (!is_file($path))
+                {
+                    continue;
+                }
+
+                $json = @file_get_contents($path);
+                $manifest = is_string($json) ? json_decode($json, true) : null;
+
+                if (!is_array($manifest) || !$this->isValidBackupManifest($manifest))
+                {
+                    continue;
+                }
+
+                $time = isset($manifest['created_utc']) && is_string($manifest['created_utc']) ? strtotime($manifest['created_utc']) : false;
+                $time = $time !== false ? $time : @filemtime($path);
+                $manifests[] = array(
+                    'path' => $path,
+                    'manifest' => $manifest,
+                    'time' => (int) $time,
+                );
+            }
+
+            closedir($handle);
+
+            if (empty($manifests))
+            {
+                return null;
+            }
+
+            $selected = array();
+            $sourcePaths = array();
+
+            foreach ($this->allowedTargets as $target => $_)
+            {
+                $candidates = array();
+
+                foreach ($manifests as $manifestInfo)
+                {
+                    foreach ($manifestInfo['manifest']['files'] as $entry)
+                    {
+                        if (!is_array($entry) || !isset($entry['target']) || $entry['target'] !== $target)
+                        {
+                            continue;
+                        }
+
+                        $score = $this->scoreRestoreEntry($entry);
+
+                        if ($score <= 0)
+                        {
+                            continue;
+                        }
+
+                        $entry['__manifest_path'] = $manifestInfo['path'];
+                        $entry['__manifest_time'] = $manifestInfo['time'];
+                        $entry['__restore_score'] = $score;
+                        $candidates[] = $entry;
+                    }
+                }
+
+                if (empty($candidates))
+                {
+                    continue;
+                }
+
+                usort($candidates, function ($a, $b) {
+                    if ($a['__restore_score'] === $b['__restore_score'])
+                    {
+                        return $a['__manifest_time'] <=> $b['__manifest_time'];
+                    }
+
+                    return $b['__restore_score'] <=> $a['__restore_score'];
+                });
+
+                $best = $candidates[0];
+                $sourcePaths[$best['__manifest_path']] = true;
+                unset($best['__manifest_path'], $best['__manifest_time'], $best['__restore_score']);
+                $selected[] = $best;
+            }
+
+            if (empty($selected))
+            {
+                return null;
+            }
+
+            return array(
+                'path' => implode(',', array_keys($sourcePaths)),
+                'source_paths' => array_keys($sourcePaths),
+                'manifest' => array(
+                    'package' => 'sppb_uploadcustomicon_hardening',
+                    'creator' => 'Agon Partners Innovation AG',
+                    'files' => $selected,
+                ),
+            );
+        }
+
+        protected function scoreRestoreEntry(array $entry)
+        {
+            $source = isset($entry['source_sha256']) && is_string($entry['source_sha256']) ? $entry['source_sha256'] : null;
+            $previous = isset($entry['previous_sha256']) && is_string($entry['previous_sha256']) ? $entry['previous_sha256'] : null;
+            $existed = !empty($entry['existed']);
+
+            if ($existed)
+            {
+                if ($source !== null && $previous !== null && !hash_equals($source, $previous))
+                {
+                    return 4;
+                }
+
+                if ($previous !== null)
+                {
+                    return 1;
+                }
+
+                return 1;
+            }
+
+            if ($source !== null)
+            {
+                return 3;
+            }
+
+            return 0;
+        }
+
         protected function findBestBackupManifest()
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening';
 
             if (!is_dir($base))
             {
@@ -514,7 +718,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function isValidBackupManifest(array $manifest)
         {
-            if (!isset($manifest['package']) || $manifest['package'] !== 'files_sppb_uploadcustomicon_hardening')
+            if (!isset($manifest['package']) || $manifest['package'] !== 'sppb_uploadcustomicon_hardening')
             {
                 return false;
             }
@@ -572,7 +776,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
             $path = JPATH_ROOT . '/' . str_replace('\\', '/', $entry['backup']);
             $real = realpath($path);
-            $base = realpath(JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening');
+            $base = realpath(JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening');
 
             if ($real === false || $base === false)
             {
@@ -592,7 +796,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
 
         protected function createRestoreOperationBackup(array $manifest)
         {
-            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/agon_sppb_uploadcustomicon_hardening_deinstaller';
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_restore';
             $stamp = gmdate('Ymd-His');
             $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
             $dir = $base . '/' . $stamp . '-' . $suffix;
@@ -604,7 +808,7 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
             }
 
             $backupManifest = array(
-                'package' => 'files_sppb_uploadcustomicon_hardening',
+                'package' => 'sppb_uploadcustomicon_hardening',
                 'operation' => 'pre-restore safety backup',
                 'creator' => 'Agon Partners Innovation AG',
                 'created_utc' => gmdate('c'),
@@ -707,6 +911,873 @@ if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerCore', false))
                 $this->message('Iconfont .htaccess contains the hardening marker but was modified; left it in place.', 'warning');
             }
         }
+
+        protected function runCleanupAndDiagnostics()
+        {
+            $report = array(
+                'package' => 'sppb_uploadcustomicon_hardening',
+                'version' => '1.3.1',
+                'creator' => 'Agon Partners Innovation AG',
+                'created_utc' => gmdate('c'),
+                'joomla_version' => defined('JVERSION') ? JVERSION : null,
+                'database_cleanup' => null,
+                'database_search' => array(),
+                'file_search' => array(),
+                'errors' => array(),
+            );
+
+            try
+            {
+                $report['database_cleanup'] = $this->cleanupOrphanedIconfontAssets();
+            }
+            catch (\Exception $e)
+            {
+                $report['errors'][] = 'Database cleanup failed: ' . $e->getMessage();
+                $report['database_cleanup'] = array(
+                    'table_exists' => false,
+                    'scanned_count' => 0,
+                    'orphan_count' => 0,
+                    'disabled_count' => 0,
+                    'orphan_rows' => array(),
+                    'asset_names' => array(),
+                    'errors' => array($e->getMessage()),
+                );
+            }
+
+            $assetNames = isset($report['database_cleanup']['asset_names']) && is_array($report['database_cleanup']['asset_names'])
+                ? $report['database_cleanup']['asset_names']
+                : array();
+            $needles = $this->buildIconfontSearchNeedles($assetNames);
+
+            try
+            {
+                $report['database_search'] = $this->scanDatabaseForIconfontReferences($needles);
+            }
+            catch (\Exception $e)
+            {
+                $report['errors'][] = 'Database reference scan failed: ' . $e->getMessage();
+            }
+
+            try
+            {
+                $report['file_search'] = $this->scanFilesForIconfontReferences($needles);
+            }
+            catch (\Exception $e)
+            {
+                $report['errors'][] = 'File reference scan failed: ' . $e->getMessage();
+            }
+
+            $dir = $this->createDiagnosticReportDirectory();
+
+            if ($dir === null)
+            {
+                $this->message('Could not create the SP Page Builder iconfont diagnostic report directory. Cleanup still ran, but no report file was written.', 'warning');
+                return $report;
+            }
+
+            $json = json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+            if ($json !== false)
+            {
+                @file_put_contents($dir . '/sppb-iconfont-cleanup-report.json', $json . "\n");
+            }
+
+            @file_put_contents($dir . '/sppb-iconfont-cleanup-report.txt', $this->renderDiagnosticTextReport($report));
+            $this->diagnosticReportDir = $dir;
+
+            $cleanup = is_array($report['database_cleanup']) ? $report['database_cleanup'] : array();
+            $disabled = isset($cleanup['disabled_count']) ? (int) $cleanup['disabled_count'] : 0;
+            $orphans = isset($cleanup['orphan_count']) ? (int) $cleanup['orphan_count'] : 0;
+            $dbRefs = isset($report['database_search']['result_count']) ? (int) $report['database_search']['result_count'] : 0;
+            $fileRefs = isset($report['file_search']['result_count']) ? (int) $report['file_search']['result_count'] : 0;
+
+            $this->message('SP Page Builder iconfont cleanup: ' . $orphans . ' orphaned asset row(s) found, ' . $disabled . ' published row(s) disabled.', 'notice');
+            $this->message('SP Page Builder iconfont diagnostics: ' . $dbRefs . ' database reference(s) and ' . $fileRefs . ' file reference(s) reported.', 'notice');
+            $this->message('Diagnostic report written to: /' . $this->toRelativePath($dir), 'notice');
+
+            return $report;
+        }
+
+        protected function cleanupOrphanedIconfontAssets()
+        {
+            $result = array(
+                'table_exists' => false,
+                'scanned_count' => 0,
+                'orphan_count' => 0,
+                'disabled_count' => 0,
+                'orphan_rows' => array(),
+                'asset_names' => array(),
+                'errors' => array(),
+            );
+
+            $db = $this->getDbo();
+
+            if ($db === null)
+            {
+                $result['errors'][] = 'Could not access the Joomla database object.';
+                return $result;
+            }
+
+            $table = '#__sppagebuilder_assets';
+            $columns = $this->getTableColumns($table);
+
+            if (empty($columns))
+            {
+                $result['errors'][] = 'Table #__sppagebuilder_assets does not exist or could not be inspected.';
+                return $result;
+            }
+
+            $result['table_exists'] = true;
+            $required = array('id', 'type', 'name', 'title', 'css_path', 'published');
+            $select = array();
+
+            foreach ($required as $column)
+            {
+                if (isset($columns[$column]))
+                {
+                    $select[] = $column;
+                }
+            }
+
+            if (!isset($columns['id']) || !isset($columns['css_path']))
+            {
+                $result['errors'][] = 'The #__sppagebuilder_assets table does not contain the expected id/css_path columns.';
+                return $result;
+            }
+
+            $where = array();
+
+            if (isset($columns['type']))
+            {
+                $where[] = $db->quoteName('type') . ' = ' . $db->quote('iconfont');
+            }
+
+            $where[] = $db->quoteName('css_path') . ' LIKE ' . $db->quote('%media/com_sppagebuilder/assets/iconfont/%');
+
+            $query = $db->getQuery(true)
+                ->select($db->quoteName($select))
+                ->from($db->quoteName($table))
+                ->where('(' . implode(' OR ', $where) . ')');
+
+            $db->setQuery($query);
+
+            try
+            {
+                $rows = $db->loadObjectList();
+            }
+            catch (\Exception $e)
+            {
+                $result['errors'][] = 'Could not read #__sppagebuilder_assets: ' . $e->getMessage();
+                return $result;
+            }
+
+            if (!is_array($rows))
+            {
+                $rows = array();
+            }
+
+            $result['scanned_count'] = count($rows);
+            $names = array();
+
+            foreach ($rows as $row)
+            {
+                $id = isset($row->id) ? (int) $row->id : 0;
+                $name = isset($row->name) ? (string) $row->name : '';
+                $type = isset($row->type) ? (string) $row->type : '';
+                $title = isset($row->title) ? (string) $row->title : '';
+                $cssPath = isset($row->css_path) ? (string) $row->css_path : '';
+                $published = isset($row->published) ? (int) $row->published : 0;
+                $classification = $this->classifyIconfontCssPath($cssPath);
+
+                if ($name !== '' && preg_match('/^[A-Za-z0-9_-]{3,100}$/', $name))
+                {
+                    $names[$name] = true;
+                }
+
+                if ($classification['is_orphan'] === false)
+                {
+                    continue;
+                }
+
+                $result['orphan_count']++;
+                $entry = array(
+                    'id' => $id,
+                    'type' => $type,
+                    'name' => $name,
+                    'title' => $title,
+                    'css_path' => $cssPath,
+                    'normalised_css_path' => $classification['normalised_path'],
+                    'reason' => $classification['reason'],
+                    'published_before' => $published,
+                    'changed' => false,
+                );
+
+                if ($published !== 0 && $id > 0 && isset($columns['published']))
+                {
+                    $query = $db->getQuery(true)
+                        ->update($db->quoteName($table))
+                        ->set($db->quoteName('published') . ' = 0')
+                        ->where($db->quoteName('id') . ' = ' . (int) $id);
+                    $db->setQuery($query);
+
+                    try
+                    {
+                        $db->execute();
+                        $entry['changed'] = true;
+                        $entry['published_after'] = 0;
+                        $result['disabled_count']++;
+                    }
+                    catch (\Exception $e)
+                    {
+                        $entry['error'] = $e->getMessage();
+                        $result['errors'][] = 'Could not disable orphaned icon asset row id ' . $id . ': ' . $e->getMessage();
+                    }
+                }
+
+                $result['orphan_rows'][] = $entry;
+            }
+
+            $result['asset_names'] = array_keys($names);
+            sort($result['asset_names']);
+
+            return $result;
+        }
+
+        protected function classifyIconfontCssPath($cssPath)
+        {
+            $info = array(
+                'is_orphan' => true,
+                'reason' => 'empty_css_path',
+                'normalised_path' => null,
+                'file_exists' => false,
+            );
+
+            $normalised = $this->normalisePublicAssetPath($cssPath);
+            $info['normalised_path'] = $normalised;
+
+            if ($normalised === null)
+            {
+                $info['reason'] = 'invalid_or_unsafe_css_path';
+                return $info;
+            }
+
+            if (stripos($normalised, 'media/com_sppagebuilder/assets/iconfont/') !== 0)
+            {
+                $info['reason'] = 'css_path_outside_iconfont_directory';
+                return $info;
+            }
+
+            if (!preg_match('#\.css$#i', $normalised))
+            {
+                $info['reason'] = 'css_path_is_not_css_file';
+                return $info;
+            }
+
+            $file = JPATH_ROOT . '/' . $normalised;
+
+            if (!is_file($file))
+            {
+                $info['reason'] = 'css_file_missing_on_disk';
+                return $info;
+            }
+
+            $info['is_orphan'] = false;
+            $info['reason'] = null;
+            $info['file_exists'] = true;
+            return $info;
+        }
+
+        protected function normalisePublicAssetPath($path)
+        {
+            if (!is_string($path))
+            {
+                return null;
+            }
+
+            $path = trim($path);
+
+            if ($path === '')
+            {
+                return null;
+            }
+
+            $path = preg_replace('/[?#].*$/', '', $path);
+            $path = str_replace('\\', '/', $path);
+            $path = ltrim($path, '/');
+
+            if ($path === ''
+                || strpos($path, '://') !== false
+                || preg_match('/[\x00-\x1F\x7F]/', $path)
+                || preg_match('#(^|/)\.\.(/|$)#', $path)
+                || preg_match('#^[a-z]:/#i', $path)
+            )
+            {
+                return null;
+            }
+
+            return $path;
+        }
+
+        protected function buildIconfontSearchNeedles(array $assetNames)
+        {
+            $needles = array('media/com_sppagebuilder/assets/iconfont/');
+            $added = array($needles[0] => true);
+            $count = 0;
+
+            foreach ($assetNames as $name)
+            {
+                $name = (string) $name;
+
+                if (!preg_match('/^[A-Za-z0-9_-]{3,100}$/', $name))
+                {
+                    continue;
+                }
+
+                foreach (array('iconfont/' . $name . '/', $name . '/style.css') as $needle)
+                {
+                    if (!isset($added[$needle]))
+                    {
+                        $needles[] = $needle;
+                        $added[$needle] = true;
+                    }
+                }
+
+                $count++;
+
+                if ($count >= 50)
+                {
+                    break;
+                }
+            }
+
+            return $needles;
+        }
+
+        protected function scanDatabaseForIconfontReferences(array $needles)
+        {
+            $result = array(
+                'searched_needles' => $needles,
+                'result_count' => 0,
+                'truncated' => false,
+                'results' => array(),
+                'errors' => array(),
+            );
+
+            $db = $this->getDbo();
+
+            if ($db === null)
+            {
+                $result['errors'][] = 'Could not access the Joomla database object.';
+                return $result;
+            }
+
+            $locations = array(
+                '#__sppagebuilder_assets' => array('id', 'name', 'title', 'assets', 'css_path'),
+                '#__sppagebuilder' => array('id', 'title', 'text', 'content', 'attribs', 'css', 'og_title', 'og_image', 'og_description'),
+                '#__sppagebuilder_sections' => array('id', 'title', 'section'),
+                '#__sppagebuilder_addons' => array('id', 'title', 'code'),
+                '#__spmedia' => array('id', 'title', 'path', 'thumb', 'description', 'media_attr'),
+                '#__modules' => array('id', 'title', 'content', 'params'),
+                '#__template_styles' => array('id', 'template', 'title', 'params'),
+                '#__extensions' => array('extension_id', 'name', 'element', 'folder', 'manifest_cache', 'params', 'custom_data'),
+                '#__content' => array('id', 'title', 'introtext', 'fulltext', 'attribs', 'images'),
+                '#__menu' => array('id', 'title', 'link', 'params'),
+            );
+
+            $maxResults = 300;
+
+            foreach ($locations as $table => $wantedColumns)
+            {
+                $columns = $this->getTableColumns($table);
+
+                if (empty($columns))
+                {
+                    continue;
+                }
+
+                $pk = null;
+
+                foreach ($wantedColumns as $candidate)
+                {
+                    if (($candidate === 'id' || $candidate === 'extension_id') && isset($columns[$candidate]))
+                    {
+                        $pk = $candidate;
+                        break;
+                    }
+                }
+
+                foreach ($wantedColumns as $column)
+                {
+                    if ($column === $pk || !isset($columns[$column]))
+                    {
+                        continue;
+                    }
+
+                    $where = array();
+
+                    foreach ($needles as $needle)
+                    {
+                        $where[] = $db->quoteName($column) . ' LIKE ' . $db->quote('%' . $needle . '%');
+                    }
+
+                    if (empty($where))
+                    {
+                        continue;
+                    }
+
+                    $select = array();
+                    $select[] = $pk !== null ? $db->quoteName($pk) . ' AS ' . $db->quoteName('record_id') : '0 AS ' . $db->quoteName('record_id');
+                    $select[] = $db->quoteName($column) . ' AS ' . $db->quoteName('matched_value');
+
+                    $query = $db->getQuery(true)
+                        ->select($select)
+                        ->from($db->quoteName($table))
+                        ->where('(' . implode(' OR ', $where) . ')');
+
+                    $db->setQuery($query, 0, 25);
+
+                    try
+                    {
+                        $rows = $db->loadObjectList();
+                    }
+                    catch (\Exception $e)
+                    {
+                        $result['errors'][] = 'Could not scan ' . $table . '.' . $column . ': ' . $e->getMessage();
+                        continue;
+                    }
+
+                    if (!is_array($rows))
+                    {
+                        continue;
+                    }
+
+                    foreach ($rows as $row)
+                    {
+                        $value = isset($row->matched_value) ? (string) $row->matched_value : '';
+                        $needle = $this->findFirstNeedle($value, $needles);
+
+                        $result['results'][] = array(
+                            'table' => $table,
+                            'column' => $column,
+                            'record_id' => isset($row->record_id) ? (string) $row->record_id : null,
+                            'needle' => $needle,
+                            'snippet' => $this->makeSnippet($value, $needle),
+                        );
+
+                        $result['result_count']++;
+
+                        if ($result['result_count'] >= $maxResults)
+                        {
+                            $result['truncated'] = true;
+                            return $result;
+                        }
+                    }
+                }
+            }
+
+            return $result;
+        }
+
+        protected function scanFilesForIconfontReferences(array $needles)
+        {
+            $result = array(
+                'searched_roots' => array(),
+                'searched_files' => 0,
+                'skipped_large_files' => 0,
+                'result_count' => 0,
+                'truncated' => false,
+                'results' => array(),
+                'errors' => array(),
+            );
+
+            $relativeRoots = array(
+                'cache',
+                'administrator/cache',
+                'media',
+                'templates',
+                'modules',
+                'plugins',
+                'components',
+                'administrator/components',
+                'images',
+            );
+            $allowedExtensions = array(
+                'php' => true,
+                'phtml' => true,
+                'css' => true,
+                'js' => true,
+                'json' => true,
+                'html' => true,
+                'htm' => true,
+                'txt' => true,
+                'xml' => true,
+                'ini' => true,
+                'less' => true,
+                'scss' => true,
+                'sql' => true,
+                'log' => true,
+            );
+            $maxFiles = 15000;
+            $maxResults = 300;
+            $maxBytes = 2097152;
+
+            foreach ($relativeRoots as $relativeRoot)
+            {
+                $root = JPATH_ROOT . '/' . $relativeRoot;
+
+                if (!is_dir($root))
+                {
+                    continue;
+                }
+
+                $result['searched_roots'][] = $relativeRoot;
+
+                try
+                {
+                    $iterator = new \RecursiveIteratorIterator(
+                        new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+                        \RecursiveIteratorIterator::SELF_FIRST
+                    );
+                }
+                catch (\Exception $e)
+                {
+                    $result['errors'][] = 'Could not iterate /' . $relativeRoot . ': ' . $e->getMessage();
+                    continue;
+                }
+
+                foreach ($iterator as $fileInfo)
+                {
+                    if ($result['searched_files'] >= $maxFiles)
+                    {
+                        $result['truncated'] = true;
+                        return $result;
+                    }
+
+                    try
+                    {
+                        if (!$fileInfo->isFile() || $fileInfo->isLink())
+                        {
+                            continue;
+                        }
+
+                        $path = $fileInfo->getPathname();
+                    }
+                    catch (\Exception $e)
+                    {
+                        continue;
+                    }
+
+                    $normalisedPath = str_replace('\\', '/', $path);
+
+                    if ($this->shouldSkipDiagnosticFile($normalisedPath))
+                    {
+                        continue;
+                    }
+
+                    $extension = strtolower(pathinfo($normalisedPath, PATHINFO_EXTENSION));
+
+                    if (!isset($allowedExtensions[$extension]))
+                    {
+                        continue;
+                    }
+
+                    $size = @filesize($path);
+
+                    if ($size !== false && $size > $maxBytes)
+                    {
+                        $result['skipped_large_files']++;
+                        continue;
+                    }
+
+                    $result['searched_files']++;
+                    $contents = @file_get_contents($path);
+
+                    if (!is_string($contents) || $contents === '')
+                    {
+                        continue;
+                    }
+
+                    $needle = $this->findFirstNeedle($contents, $needles);
+
+                    if ($needle === null)
+                    {
+                        continue;
+                    }
+
+                    $pos = stripos($contents, $needle);
+                    $line = $pos === false ? null : substr_count(substr($contents, 0, $pos), "\n") + 1;
+
+                    $result['results'][] = array(
+                        'path' => $this->toRelativePath($path),
+                        'line' => $line,
+                        'needle' => $needle,
+                        'snippet' => $this->makeSnippet($contents, $needle),
+                    );
+                    $result['result_count']++;
+
+                    if ($result['result_count'] >= $maxResults)
+                    {
+                        $result['truncated'] = true;
+                        return $result;
+                    }
+                }
+            }
+
+            return $result;
+        }
+
+        protected function shouldSkipDiagnosticFile($normalisedPath)
+        {
+            $skipParts = array(
+                '/.git/',
+                '/node_modules/',
+                '/vendor/',
+                '/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening/',
+                '/administrator/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening_restore/',
+            );
+
+            foreach ($skipParts as $part)
+            {
+                if (strpos($normalisedPath, $part) !== false)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        protected function findFirstNeedle($haystack, array $needles)
+        {
+            foreach ($needles as $needle)
+            {
+                if ($needle !== '' && stripos((string) $haystack, (string) $needle) !== false)
+                {
+                    return $needle;
+                }
+            }
+
+            return null;
+        }
+
+        protected function makeSnippet($value, $needle)
+        {
+            $value = (string) $value;
+
+            if ($needle === null || $needle === '')
+            {
+                $snippet = substr($value, 0, 220);
+            }
+            else
+            {
+                $pos = stripos($value, (string) $needle);
+                $pos = $pos === false ? 0 : $pos;
+                $start = max(0, $pos - 90);
+                $snippet = substr($value, $start, 240);
+            }
+
+            $snippet = preg_replace('/\s+/', ' ', $snippet);
+
+            return trim((string) $snippet);
+        }
+
+        protected function createDiagnosticReportDirectory()
+        {
+            $base = JPATH_ADMINISTRATOR . '/components/com_sppagebuilder/backups/sppb_uploadcustomicon_hardening/reports';
+            $stamp = gmdate('Ymd-His');
+            $suffix = function_exists('random_bytes') ? bin2hex(random_bytes(4)) : str_replace('.', '', uniqid('', true));
+            $dir = $base . '/' . $stamp . '-' . $suffix;
+
+            if (!$this->ensureDirectory($dir))
+            {
+                return null;
+            }
+
+            return $dir;
+        }
+
+        protected function renderDiagnosticTextReport(array $report)
+        {
+            $lines = array();
+            $lines[] = 'SP Page Builder uploadCustomIcon cleanup and diagnostics';
+            $lines[] = 'Creator: Agon Partners Innovation AG';
+            $lines[] = 'Package version: 1.3.1';
+            $lines[] = 'Created UTC: ' . (isset($report['created_utc']) ? $report['created_utc'] : '');
+            $lines[] = 'Joomla version: ' . (isset($report['joomla_version']) ? $report['joomla_version'] : 'unknown');
+            $lines[] = '';
+            $lines[] = 'DATABASE CLEANUP';
+
+            $cleanup = isset($report['database_cleanup']) && is_array($report['database_cleanup']) ? $report['database_cleanup'] : array();
+            $lines[] = '- scanned asset rows: ' . (isset($cleanup['scanned_count']) ? (int) $cleanup['scanned_count'] : 0);
+            $lines[] = '- orphaned asset rows: ' . (isset($cleanup['orphan_count']) ? (int) $cleanup['orphan_count'] : 0);
+            $lines[] = '- published rows disabled: ' . (isset($cleanup['disabled_count']) ? (int) $cleanup['disabled_count'] : 0);
+
+            if (!empty($cleanup['orphan_rows']) && is_array($cleanup['orphan_rows']))
+            {
+                $lines[] = '';
+                $lines[] = 'Orphaned #__sppagebuilder_assets rows:';
+                $i = 0;
+
+                foreach ($cleanup['orphan_rows'] as $row)
+                {
+                    $i++;
+                    if ($i > 120)
+                    {
+                        $lines[] = '- ... truncated in text report; see JSON report for full details.';
+                        break;
+                    }
+
+                    $lines[] = '- id=' . (isset($row['id']) ? $row['id'] : '')
+                        . '; name=' . (isset($row['name']) ? $row['name'] : '')
+                        . '; changed=' . (!empty($row['changed']) ? 'yes' : 'no')
+                        . '; reason=' . (isset($row['reason']) ? $row['reason'] : '')
+                        . '; css_path=' . (isset($row['css_path']) ? $row['css_path'] : '');
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = 'DATABASE REFERENCES';
+            $dbSearch = isset($report['database_search']) && is_array($report['database_search']) ? $report['database_search'] : array();
+            $lines[] = '- results: ' . (isset($dbSearch['result_count']) ? (int) $dbSearch['result_count'] : 0) . (!empty($dbSearch['truncated']) ? ' (truncated)' : '');
+
+            if (!empty($dbSearch['results']) && is_array($dbSearch['results']))
+            {
+                $i = 0;
+                foreach ($dbSearch['results'] as $row)
+                {
+                    $i++;
+                    if ($i > 120)
+                    {
+                        $lines[] = '- ... truncated in text report; see JSON report for full details.';
+                        break;
+                    }
+
+                    $lines[] = '- ' . (isset($row['table']) ? $row['table'] : '')
+                        . '.' . (isset($row['column']) ? $row['column'] : '')
+                        . ' id=' . (isset($row['record_id']) ? $row['record_id'] : '')
+                        . ' needle=' . (isset($row['needle']) ? $row['needle'] : '')
+                        . ' snippet=' . (isset($row['snippet']) ? $row['snippet'] : '');
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = 'FILE REFERENCES';
+            $fileSearch = isset($report['file_search']) && is_array($report['file_search']) ? $report['file_search'] : array();
+            $lines[] = '- searched files: ' . (isset($fileSearch['searched_files']) ? (int) $fileSearch['searched_files'] : 0);
+            $lines[] = '- results: ' . (isset($fileSearch['result_count']) ? (int) $fileSearch['result_count'] : 0) . (!empty($fileSearch['truncated']) ? ' (truncated)' : '');
+
+            if (!empty($fileSearch['results']) && is_array($fileSearch['results']))
+            {
+                $i = 0;
+                foreach ($fileSearch['results'] as $row)
+                {
+                    $i++;
+                    if ($i > 120)
+                    {
+                        $lines[] = '- ... truncated in text report; see JSON report for full details.';
+                        break;
+                    }
+
+                    $lines[] = '- /' . (isset($row['path']) ? $row['path'] : '')
+                        . ':' . (isset($row['line']) ? $row['line'] : '')
+                        . ' needle=' . (isset($row['needle']) ? $row['needle'] : '')
+                        . ' snippet=' . (isset($row['snippet']) ? $row['snippet'] : '');
+                }
+            }
+
+            if (!empty($report['errors']) && is_array($report['errors']))
+            {
+                $lines[] = '';
+                $lines[] = 'ERRORS';
+                foreach ($report['errors'] as $error)
+                {
+                    $lines[] = '- ' . $error;
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = 'Automatic changes performed by this routine:';
+            $lines[] = '- Only orphaned published rows in #__sppagebuilder_assets were changed, by setting published = 0.';
+            $lines[] = '- No page content, module content, template parameters, cache files, or media files were deleted by this diagnostic routine.';
+
+            return implode("\n", $lines) . "\n";
+        }
+
+        protected function getDbo()
+        {
+            try
+            {
+                if (class_exists('Joomla\\CMS\\Factory'))
+                {
+                    return \Joomla\CMS\Factory::getDbo();
+                }
+
+                if (class_exists('JFactory'))
+                {
+                    return \JFactory::getDbo();
+                }
+            }
+            catch (\Exception $e)
+            {
+                return null;
+            }
+
+            return null;
+        }
+
+        protected function getTableColumns($table)
+        {
+            $db = $this->getDbo();
+
+            if ($db === null)
+            {
+                return array();
+            }
+
+            $actual = $this->replaceDbPrefix($table, $db);
+
+            try
+            {
+                $columns = $db->getTableColumns($actual, false);
+            }
+            catch (\Exception $e)
+            {
+                return array();
+            }
+
+            if (!is_array($columns))
+            {
+                return array();
+            }
+
+            $normalised = array();
+
+            foreach ($columns as $name => $definition)
+            {
+                if (is_string($name))
+                {
+                    $normalised[$name] = true;
+                }
+            }
+
+            return $normalised;
+        }
+
+        protected function replaceDbPrefix($table, $db)
+        {
+            if (method_exists($db, 'replacePrefix'))
+            {
+                return $db->replacePrefix($table);
+            }
+
+            if (method_exists($db, 'getPrefix'))
+            {
+                return str_replace('#__', $db->getPrefix(), $table);
+            }
+
+            return $table;
+        }
+
 
         protected function expectedIconfontHtaccess()
         {
@@ -832,7 +1903,7 @@ HTACCESS;
                     return;
                 }
             }
-            catch (Throwable $e)
+            catch (Exception $e)
             {
                 // Fall back to echo below.
             }
@@ -842,56 +1913,65 @@ HTACCESS;
     }
 }
 
-// Legacy Joomla 4.0/4.1 fallback names. Joomla 4.2+ / 5 / 6 use the returned InstallerScriptInterface object below.
-if (!class_exists('files_sppb_uploadcustomicon_hardeningInstallerScript', false))
+// Legacy Joomla 3.x / 4.0 / 4.1 fallback class names. Joomla 4.2+ / 5 / 6 use the InstallerScriptInterface bridge below.
+if (!class_exists('sppb_uploadcustomicon_hardeningInstallerScript', false))
 {
-    class files_sppb_uploadcustomicon_hardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
+    class sppb_uploadcustomicon_hardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
     {
     }
 }
 
-if (!class_exists('FilesSppbUploadcustomiconHardeningInstallerScript', false))
+if (!class_exists('SppbUploadcustomiconHardeningInstallerScript', false))
 {
-    class FilesSppbUploadcustomiconHardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
+    class SppbUploadcustomiconHardeningInstallerScript extends AgonSppbUploadcustomiconHardeningInstallerCore
     {
     }
 }
 
+// Joomla 4.2+ / 5 / 6 support. Wrapped in eval so the file remains parse-safe for legacy Joomla 3/PHP stacks.
 if (interface_exists('Joomla\\CMS\\Installer\\InstallerScriptInterface'))
 {
-    return new class () implements \Joomla\CMS\Installer\InstallerScriptInterface
+    if (!class_exists('AgonSppbUploadcustomiconHardeningInstallerScriptBridge', false))
     {
-        /** @var AgonSppbUploadcustomiconHardeningInstallerCore */
-        private $core;
+        eval(<<<'PHP'
+class AgonSppbUploadcustomiconHardeningInstallerScriptBridge implements \Joomla\CMS\Installer\InstallerScriptInterface
+{
+    /** @var AgonSppbUploadcustomiconHardeningInstallerCore */
+    private $core;
 
-        public function __construct()
-        {
-            $this->core = new AgonSppbUploadcustomiconHardeningInstallerCore();
-        }
+    public function __construct()
+    {
+        $this->core = new AgonSppbUploadcustomiconHardeningInstallerCore();
+    }
 
-        public function install(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
-        {
-            return $this->core->install($adapter);
-        }
+    public function install(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
+    {
+        return $this->core->install($adapter);
+    }
 
-        public function update(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
-        {
-            return $this->core->update($adapter);
-        }
+    public function update(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
+    {
+        return $this->core->update($adapter);
+    }
 
-        public function uninstall(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
-        {
-            return $this->core->uninstall($adapter);
-        }
+    public function uninstall(\Joomla\CMS\Installer\InstallerAdapter $adapter): bool
+    {
+        return $this->core->uninstall($adapter);
+    }
 
-        public function preflight(string $type, \Joomla\CMS\Installer\InstallerAdapter $adapter): bool
-        {
-            return $this->core->preflight($type, $adapter);
-        }
+    public function preflight(string $type, \Joomla\CMS\Installer\InstallerAdapter $adapter): bool
+    {
+        return $this->core->preflight($type, $adapter);
+    }
 
-        public function postflight(string $type, \Joomla\CMS\Installer\InstallerAdapter $adapter): bool
-        {
-            return $this->core->postflight($type, $adapter);
-        }
-    };
+    public function postflight(string $type, \Joomla\CMS\Installer\InstallerAdapter $adapter): bool
+    {
+        return $this->core->postflight($type, $adapter);
+    }
+}
+PHP
+        );
+    }
+
+    return new AgonSppbUploadcustomiconHardeningInstallerScriptBridge();
 }

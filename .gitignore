@@ -69,6 +69,7 @@ Desktop.ini
 
 # Build output
 /build/
+/release/
 /dist/*
 !/dist/.gitkeep
 
